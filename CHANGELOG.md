@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.1
+
+- Keep the English word “Language” visible next to the local label for F2 in the operations list, footer, and language selector title. Users can find their way back even after choosing an unfamiliar language.
+- Shorten non-English footer hints to keep the bilingual F2 label within 80 terminal columns.
+
 ## v1.1.0
 
 - Embedded JSON translations for English, Spanish, Brazilian Portuguese, Simplified Chinese, and German.

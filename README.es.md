@@ -12,9 +12,9 @@ Solo necesitas **Ollama instalado e iniciado** y el ejecutable para tu plataform
 
 | Plataforma | Archivo de descarga |
 | --- | --- |
-| Windows x64 | `ollama-manager_v1.1.0_windows_amd64.zip` |
-| Linux x64 | `ollama-manager_v1.1.0_linux_amd64.tar.gz` |
-| macOS Apple Silicon | `ollama-manager_v1.1.0_macos_arm64.tar.gz` |
+| Windows x64 | `ollama-manager_v1.1.1_windows_amd64.zip` |
+| Linux x64 | `ollama-manager_v1.1.1_linux_amd64.tar.gz` |
+| macOS Apple Silicon | `ollama-manager_v1.1.1_macos_arm64.tar.gz` |
 
 En Windows, extrae el ZIP y abre `OllamaManager.exe`. En Linux o macOS, extrae el archivo y ejecuta `chmod +x ollama-manager` seguido de `./ollama-manager` desde esa carpeta.
 
@@ -36,7 +36,7 @@ Se recomienda una terminal de **80 columnas y 30 filas**. Los paneles se apilan 
 
 **Supr** abre la confirmación. Flechas o Tab eligen No/Sí; **Enter** confirma y **Esc** cancela. **Ctrl+C** cierra la aplicación.
 
-**F2** abre el selector de idioma: elige con flechas y Enter o con **1–5**. El cambio conserva el modelo, filtro, panel y posición de lectura. **F1** muestra la versión y el contacto del autor.
+**F2** abre el selector de idioma: elige con flechas y Enter o con **1–5**. Su etiqueta incluye siempre **Language** junto al nombre local (por ejemplo, **语言 / Language**) para que puedas reconocerla incluso si elegiste un idioma que no entiendes. El cambio conserva el modelo, filtro, panel y posición de lectura. **F1** muestra la versión y el contacto del autor.
 
 ## Idioma inicial y preferencia
 

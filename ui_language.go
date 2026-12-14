@@ -5,7 +5,7 @@ import (
 	"github.com/rivo/tview"
 )
 
-const appVersion = "v1.1.0"
+const appVersion = "v1.1.1"
 const authorLinkedIn = "https://www.linkedin.com/in/jorgerojasmata/"
 
 

@@ -51,9 +51,9 @@ Install and start [Ollama](https://ollama.com), then download your archive from 
 
 | Platform | Release archive | Executable |
 | --- | --- | --- |
-| Windows x64 | `ollama-manager_v1.1.0_windows_amd64.zip` | `OllamaManager.exe` |
-| Linux x64 | `ollama-manager_v1.1.0_linux_amd64.tar.gz` | `ollama-manager` |
-| macOS Apple Silicon | `ollama-manager_v1.1.0_macos_arm64.tar.gz` | `ollama-manager` |
+| Windows x64 | `ollama-manager_v1.1.1_windows_amd64.zip` | `OllamaManager.exe` |
+| Linux x64 | `ollama-manager_v1.1.1_linux_amd64.tar.gz` | `ollama-manager` |
+| macOS Apple Silicon | `ollama-manager_v1.1.1_macos_arm64.tar.gz` | `ollama-manager` |
 
 **Windows:** extract the ZIP and open `OllamaManager.exe` in Windows Terminal or by double-clicking it.
 
@@ -69,14 +69,14 @@ Use a terminal of at least **80 columns × 30 rows**. Below 85 columns, panels s
 Each release includes `SHA256SUMS.txt`. To verify an archive, compare the command output with its checksum entry:
 
 ```powershell
-Get-FileHash .\ollama-manager_v1.1.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\ollama-manager_v1.1.1_windows_amd64.zip -Algorithm SHA256
 ```
 
 ```sh
 # Linux
-sha256sum ollama-manager_v1.1.0_linux_amd64.tar.gz
+sha256sum ollama-manager_v1.1.1_linux_amd64.tar.gz
 # macOS
-shasum -a 256 ollama-manager_v1.1.0_macos_arm64.tar.gz
+shasum -a 256 ollama-manager_v1.1.1_macos_arm64.tar.gz
 ```
 
 ## Keyboard guide
@@ -122,7 +122,7 @@ If the server is unavailable, start Ollama and press **R** to reconnect.
 
 The first launch checks terminal locale variables (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`), then the native UI language on Windows or preferred languages on macOS. Linux uses the terminal environment. English is the fallback; `C`/`POSIX` select English. Chinese Traditional is not silently treated as Simplified Chinese. Portuguese locales use the Brazilian translation.
 
-**F2** opens the language selector; choose with arrows and Enter, or press **1–5**. The change is immediate and preserves the model, filter, panel, and detail scroll position. The preference is stored in `ollama-manager/settings.json` under the OS user configuration directory (`%AppData%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux). If saving fails, the language still changes for the current session.
+**F2** opens the language selector; choose with arrows and Enter, or press **1–5**. Its label always includes the English word **Language** alongside the local label (for example, **语言 / Language**), so you can find it even in an unfamiliar language. The change is immediate and preserves the model, filter, panel, and detail scroll position. The preference is stored in `ollama-manager/settings.json` under the OS user configuration directory (`%AppData%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux). If saving fails, the language still changes for the current session.
 
 Set `OLLAMA_MANAGER_LANG` to `en`, `es`, `pt-BR`, `zh-Hans`, or `de` to override the saved preference for a process. Otherwise the saved choice takes precedence over automatic detection. Remove the settings file to return to detection. Metadata, model names, and raw server/OS error details are not translated.
 
