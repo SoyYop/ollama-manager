@@ -1,0 +1,9 @@
+/dist/
+/release/
+/ollama-manager
+/ollama-manager.exe
+/OllamaManager.exe
+*.test
+coverage.out
+.DS_Store
+Thumbs.db
