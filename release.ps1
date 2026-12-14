@@ -1,4 +1,4 @@
-param([string]$Version = 'v1.0.0')
+param([string]$Version = 'v1.1.0')
 
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a version such as v1.0.0' }

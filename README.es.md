@@ -12,13 +12,13 @@ Solo necesitas **Ollama instalado e iniciado** y el ejecutable para tu plataform
 
 | Plataforma | Archivo de descarga |
 | --- | --- |
-| Windows x64 | `ollama-manager_v1.0.0_windows_amd64.zip` |
-| Linux x64 | `ollama-manager_v1.0.0_linux_amd64.tar.gz` |
-| macOS Apple Silicon | `ollama-manager_v1.0.0_macos_arm64.tar.gz` |
+| Windows x64 | `ollama-manager_v1.1.0_windows_amd64.zip` |
+| Linux x64 | `ollama-manager_v1.1.0_linux_amd64.tar.gz` |
+| macOS Apple Silicon | `ollama-manager_v1.1.0_macos_arm64.tar.gz` |
 
 En Windows, extrae el ZIP y abre `OllamaManager.exe`. En Linux o macOS, extrae el archivo y ejecuta `chmod +x ollama-manager` seguido de `./ollama-manager` desde esa carpeta.
 
-Se recomienda una terminal de **80 columnas y 30 filas**. Los paneles se apilan al reducir el ancho. Windows se ha probado de forma interactiva; los ejecutables Linux/macOS se generan por compilación cruzada y todavía no se han probado de forma interactiva en sus plataformas de destino. La interfaz y los comentarios del código están en español. Se incluye una plantilla opcional de CI en `docs/ci.example.yml`; no está activada.
+Se recomienda una terminal de **80 columnas y 30 filas**. Los paneles se apilan al reducir el ancho. Windows se ha probado de forma interactiva; los ejecutables Linux/macOS se generan por compilación cruzada y todavía no se han probado de forma interactiva en sus plataformas de destino. La interfaz ofrece **inglés, español, portugués brasileño, chino simplificado y alemán**; los comentarios del código están en español. Se incluye una plantilla opcional de CI en `docs/ci.example.yml`; no está activada.
 
 ## Qué puedes hacer
 
@@ -35,6 +35,16 @@ Se recomienda una terminal de **80 columnas y 30 filas**. Los paneles se apilan 
 **Tab / Shift+Tab** cambian de panel; **Enter** ejecuta una operación. **PageUp / PageDown** desplazan los detalles. **/** abre la búsqueda; **Esc** cancela un diálogo o limpia el filtro. **R** actualiza y **Q** sale cuando no hay una operación en curso.
 
 **Supr** abre la confirmación. Flechas o Tab eligen No/Sí; **Enter** confirma y **Esc** cancela. **Ctrl+C** cierra la aplicación.
+
+**F2** abre el selector de idioma: elige con flechas y Enter o con **1–5**. El cambio conserva el modelo, filtro, panel y posición de lectura. **F1** muestra la versión y el contacto del autor.
+
+## Idioma inicial y preferencia
+
+Sin una elección guardada se consulta el idioma del entorno de terminal y, si hace falta, el idioma nativo del usuario en Windows o la lista preferida de macOS. Linux utiliza las variables de la terminal. Si no hay un idioma compatible se usa inglés; C/POSIX seleccionan inglés. No se transforma chino tradicional en simplificado automáticamente. Las variantes de portugués usan la traducción brasileña.
+
+La elección se recuerda en `ollama-manager/settings.json` dentro del directorio de configuración del usuario: `%AppData%` en Windows, `~/Library/Application Support` en macOS y `$XDG_CONFIG_HOME` o `~/.config` en Linux. Si no se puede guardar, se aplica durante la sesión. Borrar ese archivo vuelve a habilitar la detección.
+
+`OLLAMA_MANAGER_LANG` permite forzar `en`, `es`, `pt-BR`, `zh-Hans` o `de` para una ejecución, por encima de la preferencia guardada. Los JSON están integrados en el ejecutable y no se necesitan archivos de traducción externos. Los nombres, metadatos y detalles originales de errores de Ollama o del sistema no se traducen.
 
 ## Conexión y tamaños
 
@@ -64,3 +74,7 @@ go run .
 `./build.ps1` genera los tres ejecutables. Consulta [doc.go](doc.go) para la arquitectura, [CONTRIBUTING.md](CONTRIBUTING.md) para contribuir y el [README en inglés](README.md) para compilar y comprobar descargas con SHA-256.
 
 Licencia [MIT](LICENSE). Proyecto de la comunidad, sin afiliación oficial con Ollama.
+
+## Autor y contacto
+
+Creado por **Jorge Rojas Mata**. [Contactar por LinkedIn](https://www.linkedin.com/in/jorgerojasmata/). También disponible dentro de la aplicación en **F1 · Acerca de**. Para errores y sugerencias, utiliza [GitHub Issues](https://github.com/SoyYop/ollama-manager/issues).

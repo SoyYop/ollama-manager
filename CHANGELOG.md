@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1.0
+
+- Embedded JSON translations for English, Spanish, Brazilian Portuguese, Simplified Chinese, and German.
+- Initial locale detection on Windows, macOS, and Linux, with English fallback.
+- F2 language selector with native names, shortcuts 1–5, live translation, and persistent per-user preference.
+- `OLLAMA_MANAGER_LANG` override for a single process.
+- F1 About dialog with version and author Jorge Rojas Mata's LinkedIn contact.
+- Localized application errors while preserving raw server and operating-system details.
+- Translation contract, preference persistence, and terminal rendering tests for all five languages.
+
 ## v1.0.0
 
 First public release.

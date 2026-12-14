@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -47,6 +48,26 @@ type Client struct {
 	http *http.Client
 }
 
+// localError conserva la clave y los argumentos, sin fijar el idioma en una
+// goroutine de red. La UI lo traduce al recibirlo; los errores del servidor y
+// los detalles del sistema se mantienen en su idioma original.
+type localError struct {
+	key  string
+	args []any
+}
+
+
+func (e localError) Error() string { return translate("en", e.key, e.args...) }
+
+
+func localizedError(language string, err error) string {
+	var local localError
+	if errors.As(err, &local) {
+		return translate(language, local.key, local.args...)
+	}
+	return err.Error()
+}
+
 
 // newClient normaliza OLLAMA_HOST y restringe la conexión a direcciones locales.
 // El plazo de espera evita solicitudes indefinidas; no se siguen redirecciones
@@ -60,11 +81,11 @@ func newClient(address string) (*Client, error) {
 	}
 	u, err := url.Parse(address)
 	if err != nil {
-		return nil, fmt.Errorf("dirección de Ollama inválida")
+		return nil, localError{key: "error.address"}
 	}
 	host := u.Hostname()
 	if (u.Scheme != "http" && u.Scheme != "https") || (host != "localhost" && host != "127.0.0.1" && host != "::1") || u.User != nil {
-		return nil, fmt.Errorf("OLLAMA_HOST debe indicar un servidor local: localhost, 127.0.0.1 o ::1")
+		return nil, localError{key: "error.local"}
 	}
 	return &Client{base: u.Scheme + "://" + u.Host, http: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
@@ -92,7 +113,7 @@ func (c *Client) request(method, path string, body any, output any) error {
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("no se pudo conectar a Ollama en %s; comprueba que esté iniciado: %w", c.base, err)
+		return localError{key: "error.connect", args: []any{c.base, err.Error()}}
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
@@ -111,7 +132,7 @@ func (c *Client) request(method, path string, body any, output any) error {
 	}
 	if output != nil {
 		if err := json.Unmarshal(data, output); err != nil {
-			return fmt.Errorf("respuesta inválida de Ollama: %w", err)
+			return localError{key: "error.response", args: []any{err.Error()}}
 		}
 	}
 	return nil
@@ -141,7 +162,7 @@ func (c *Client) show(name string) (ModelInfo, error) {
 // Ollama administra los archivos compartidos; aquí no se borran archivos a mano.
 func (c *Client) remove(name, confirmation string) error {
 	if name == "" || confirmation != name {
-		return fmt.Errorf("el nombre no coincide; eliminación cancelada")
+		return localError{key: "error.confirmation"}
 	}
 	models, err := c.models("tags")
 	if err != nil {
@@ -152,7 +173,7 @@ func (c *Client) remove(name, confirmation string) error {
 			return c.request("DELETE", "delete", map[string]string{"model": name}, nil)
 		}
 	}
-	return fmt.Errorf("el modelo ya no está instalado; actualiza el listado")
+	return localError{key: "error.missing"}
 }
 
 

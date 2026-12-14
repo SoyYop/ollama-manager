@@ -14,7 +14,7 @@ Inspect what you have. Find what takes up space. Remove what you no longer need.
 
 </div>
 
-Manage local [Ollama](https://ollama.com) models from a keyboard-friendly interface written in Go. Download a single executable: **no Node.js, Python, Go installation, or package manager required to run it.** The interface and source comments are currently in Spanish.
+Manage local [Ollama](https://ollama.com) models from a keyboard-friendly interface written in Go. Download a single executable: **no Node.js, Python, Go installation, or package manager required to run it.** The UI is available in **English, Español, Português (Brasil), 简体中文, and Deutsch**. Source comments are in Spanish.
 
 ## Your models, at a glance
 
@@ -30,6 +30,8 @@ Manage local [Ollama](https://ollama.com) models from a keyboard-friendly interf
 │                         │ Delete model                        │
 │                         │ Refresh models                      │
 │                         │ Sort by size / name                 │
+│                         │ Language · F2                       │
+│                         │ About · F1                          │
 └─────────────────────────┴─────────────────────────────────────┘
 ```
 
@@ -40,6 +42,7 @@ Manage local [Ollama](https://ollama.com) models from a keyboard-friendly interf
 - **Check loaded memory**, including GPU memory when reported.
 - **Delete with a clear confirmation.** The Yes/No dialog shows the exact target, defaults to No, highlights the selected button with a visible border, and stops at either end instead of wrapping.
 - **Stay on the keyboard.** Move from models to details to operations with arrows or Tab. Mouse support is available too.
+- **Choose your language.** Automatic first-run detection, a visible F2 language selector, and a saved preference. Translation JSON files are embedded in the executable.
 - **Keep it local.** The app calls your local Ollama server; it does not load models just to inspect them or add analytics.
 
 ## Download and run
@@ -48,9 +51,9 @@ Install and start [Ollama](https://ollama.com), then download your archive from 
 
 | Platform | Release archive | Executable |
 | --- | --- | --- |
-| Windows x64 | `ollama-manager_v1.0.0_windows_amd64.zip` | `OllamaManager.exe` |
-| Linux x64 | `ollama-manager_v1.0.0_linux_amd64.tar.gz` | `ollama-manager` |
-| macOS Apple Silicon | `ollama-manager_v1.0.0_macos_arm64.tar.gz` | `ollama-manager` |
+| Windows x64 | `ollama-manager_v1.1.0_windows_amd64.zip` | `OllamaManager.exe` |
+| Linux x64 | `ollama-manager_v1.1.0_linux_amd64.tar.gz` | `ollama-manager` |
+| macOS Apple Silicon | `ollama-manager_v1.1.0_macos_arm64.tar.gz` | `ollama-manager` |
 
 **Windows:** extract the ZIP and open `OllamaManager.exe` in Windows Terminal or by double-clicking it.
 
@@ -66,14 +69,14 @@ Use a terminal of at least **80 columns × 30 rows**. Below 85 columns, panels s
 Each release includes `SHA256SUMS.txt`. To verify an archive, compare the command output with its checksum entry:
 
 ```powershell
-Get-FileHash .\ollama-manager_v1.0.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\ollama-manager_v1.1.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 ```sh
 # Linux
-sha256sum ollama-manager_v1.0.0_linux_amd64.tar.gz
+sha256sum ollama-manager_v1.1.0_linux_amd64.tar.gz
 # macOS
-shasum -a 256 ollama-manager_v1.0.0_macos_arm64.tar.gz
+shasum -a 256 ollama-manager_v1.1.0_macos_arm64.tar.gz
 ```
 
 ## Keyboard guide
@@ -92,6 +95,8 @@ shasum -a 256 ollama-manager_v1.0.0_macos_arm64.tar.gz
 | Main screen | `/` | Search by model name |
 | Main screen | Esc | Clear the search |
 | Main screen | R | Refresh the inventory |
+| Main screen | F2 | Choose a language with arrows/Enter or keys 1–5 |
+| Main screen | F1 | About, version, and author contact |
 | Main screen | Delete | Open deletion confirmation for the selected model |
 | Confirmation | ← / → or Tab / Shift+Tab | Choose No or Yes without wrapping |
 | Confirmation | Enter / Esc | Accept the selected answer / cancel |
@@ -112,6 +117,14 @@ OLLAMA_HOST=http://127.0.0.1:11435 ./ollama-manager
 ```
 
 If the server is unavailable, start Ollama and press **R** to reconnect.
+
+### Language preference
+
+The first launch checks terminal locale variables (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`), then the native UI language on Windows or preferred languages on macOS. Linux uses the terminal environment. English is the fallback; `C`/`POSIX` select English. Chinese Traditional is not silently treated as Simplified Chinese. Portuguese locales use the Brazilian translation.
+
+**F2** opens the language selector; choose with arrows and Enter, or press **1–5**. The change is immediate and preserves the model, filter, panel, and detail scroll position. The preference is stored in `ollama-manager/settings.json` under the OS user configuration directory (`%AppData%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux). If saving fails, the language still changes for the current session.
+
+Set `OLLAMA_MANAGER_LANG` to `en`, `es`, `pt-BR`, `zh-Hans`, or `de` to override the saved preference for a process. Otherwise the saved choice takes precedence over automatic detection. Remove the settings file to return to detection. Metadata, model names, and raw server/OS error details are not translated.
 
 ## Understanding size and memory
 
@@ -140,6 +153,9 @@ On Windows, use `-o OllamaManager.exe`. `go run .` starts the app during develop
 | [doc.go](doc.go) | Architecture overview and concurrency contract |
 | [client.go](client.go) | Ollama JSON types, local HTTP transport, errors, deletion checks |
 | [main.go](main.go) | Panels, navigation, async operations, confirmation dialogs |
+| [i18n.go](i18n.go), [locales/](locales/) | Embedded JSON catalogs, English fallback, locale selection, preference storage |
+| [ui_language.go](ui_language.go) | Live UI translation, F2 selector, F1 About |
+| `locale_*.go` | Native language detection without CGO |
 | [client_test.go](client_test.go) | HTTP contract and deletion validation |
 | [ui_test.go](ui_test.go) | Simulated terminal navigation, confirmation, and rendering |
 
@@ -153,6 +169,10 @@ Bug reports and focused pull requests are welcome. Include OS, terminal, Ollama 
 
 ## License and credits
 
-[MIT](LICENSE) © 2026 Jorge Rojas. Built with [tview](https://github.com/rivo/tview) and [tcell](https://github.com/gdamore/tcell). Dependency licenses are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and release archives.
+[MIT](LICENSE) © 2026 Jorge Rojas Mata. Built with [tview](https://github.com/rivo/tview) and [tcell](https://github.com/gdamore/tcell). Dependency licenses are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and release archives.
 
 Independent community project; not affiliated with or endorsed by Ollama.
+
+## Author and contact
+
+Created by **Jorge Rojas Mata**. [Contact Jorge on LinkedIn](https://www.linkedin.com/in/jorgerojasmata/). The same contact is available inside the app with **F1 · About**. For bugs and feature requests, please use [GitHub Issues](https://github.com/SoyYop/ollama-manager/issues).

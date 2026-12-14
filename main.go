@@ -15,6 +15,12 @@ import (
 // modifican en el bucle de eventos de tview; las goroutines de red entregan
 // sus resultados mediante QueueUpdateDraw, nunca escribiendo widgets directamente.
 type ui struct {
+	language                string
+	current                 catalog
+	configPath              string
+	helps                   *tview.TextView
+	detailModel             string
+	detailData              *ModelInfo
 	app                     *tview.Application
 	client                  *Client
 	pages                   *tview.Pages
@@ -101,20 +107,27 @@ func (u *ui) populate() {
 		}
 	}
 	u.list.SetCurrentItem(index).SetChangedFunc(func(int, string, string, rune) { u.showSelected() })
-	u.list.SetTitle(fmt.Sprintf(" Modelos %d/%d · %s ", len(u.shown), len(u.models), tview.Escape(plain(u.filter))))
+	u.inventoryLabels()
+	u.showSelected()
+}
+
+
+// inventoryLabels actualiza solo los textos; no cambia selección ni solicita datos.
+func (u *ui) inventoryLabels() {
+	u.list.SetTitle(" " + u.t("models.title", len(u.shown), len(u.models), tview.Escape(plain(u.filter))) + " ")
 	var total int64
 	for _, m := range u.models {
 		total += m.Size
 	}
-	u.header.SetText(fmt.Sprintf(" Ollama Manager · %d modelos · %s (suma lógica)", len(u.models), size(total)))
-	u.showSelected()
+	u.header.SetText(" " + u.t("header", len(u.models), size(total), u.current.Name))
 }
 
 
 // detailText prepara los detalles sin efectos secundarios. Con data nil muestra
 // los metadatos del inventario mientras llega /show. Busca el contexto por sufijo
 // porque cada arquitectura utiliza un prefijo diferente en model_info.
-func detailText(m Model, data *ModelInfo) string {
+func detailText(language string, m Model, data *ModelInfo) string {
+	t := func(key string, args ...any) string { return translate(language, key, args...) }
 	d := m.Details
 	caps := m.Capabilities
 	context := any(d.Context)
@@ -133,26 +146,26 @@ func detailText(m Model, data *ModelInfo) string {
 	}
 	ctx := fmt.Sprint(context)
 	if ctx == "0" || ctx == "<nil>" {
-		ctx = "No disponible"
+		ctx = t("unavailable")
 	}
-	names := map[string]string{"completion": "Texto", "embedding": "Embeddings", "tools": "Herramientas", "thinking": "Razonamiento", "vision": "Visión", "insert": "Completar código"}
+	names := map[string]string{"completion": "cap.completion", "embedding": "cap.embedding", "tools": "cap.tools", "thinking": "cap.thinking", "vision": "cap.vision", "insert": "cap.insert"}
 	translated := []string{}
 	for _, c := range caps {
 		if v, ok := names[c]; ok {
-			translated = append(translated, v)
+			translated = append(translated, t(v))
 		} else {
 			translated = append(translated, c)
 		}
 	}
 	value := func(s string) string {
 		if s == "" {
-			return "No disponible"
+			return t("unavailable")
 		}
 		return s
 	}
-	text := fmt.Sprintf("%s\n\nTamaño: %s\nParámetros: %s\nCuantización: %s\nFamilia: %s\nFormato: %s\nContexto máximo (tokens): %s\nCapacidades: %s\n\nReferencia de pesos en memoria: %s.\nNo es un mínimo garantizado de RAM o VRAM. Contexto y buffers requieren memoria adicional.\nEl contexto activo puede ser menor que el máximo.", m.Name, size(m.Size), value(d.Parameters), value(d.Quantization), value(d.Family), value(d.Format), ctx, value(strings.Join(translated, ", ")), size(m.Size))
+	text := t("details.body", m.Name, size(m.Size), value(d.Parameters), value(d.Quantization), value(d.Family), value(d.Format), ctx, value(strings.Join(translated, ", ")), size(m.Size))
 	if params != "" {
-		text += "\n\nConfiguración:\n" + params
+		text += "\n\n" + t("details.configuration") + "\n" + params
 	}
 	return plain(text)
 }
@@ -166,11 +179,15 @@ func (u *ui) showSelected() {
 	ticket := u.generation
 	model := u.selected()
 	if model == nil {
-		u.details.SetText("No hay modelos para mostrar.")
+		u.detailModel = ""
+		u.detailData = nil
+		u.details.SetText(u.t("models.empty"))
 		return
 	}
 	m := *model
-	u.details.SetText(detailText(m, nil)).ScrollToBeginning()
+	u.detailModel = m.Name
+	u.detailData = nil
+	u.details.SetText(detailText(u.language, m, nil)).ScrollToBeginning()
 	go func() {
 		data, err := u.client.show(m.Name)
 		u.app.QueueUpdateDraw(func() {
@@ -178,10 +195,11 @@ func (u *ui) showSelected() {
 				return
 			}
 			if err != nil {
-				u.message(err.Error())
+				u.showError(err)
 				return
 			}
-			u.details.SetText(detailText(m, &data))
+			u.detailData = &data
+			u.details.SetText(detailText(u.language, m, &data))
 		})
 	}()
 }
@@ -194,18 +212,18 @@ func (u *ui) refresh() {
 		return
 	}
 	u.busy = true
-	u.message("Conectando con Ollama…")
+	u.message(u.t("status.connecting"))
 	go func() {
 		models, err := u.client.models("tags")
 		u.app.QueueUpdateDraw(func() {
 			u.busy = false
 			if err != nil {
-				u.message(err.Error())
+				u.showError(err)
 				return
 			}
 			u.models = models
 			u.populate()
-			u.message("Conectado: " + u.client.base)
+			u.message(u.t("status.connected", u.client.base))
 		})
 	}()
 }
@@ -228,12 +246,13 @@ func (u *ui) prompt(title, description string, done func(string)) {
 		return
 	}
 	u.modal = true
-	input := tview.NewInputField().SetLabel("Nombre: ")
+	input := tview.NewInputField().SetLabel(u.t("input.name"))
 	form := tview.NewForm().AddFormItem(input)
-	form.AddButton("Confirmar", func() { value := input.GetText(); u.closeModal(); done(value) }).AddButton("Cancelar", u.closeModal)
+	form.AddButton(u.t("button.confirm"), func() { value := input.GetText(); u.closeModal(); done(value) }).AddButton(u.t("button.cancel"), u.closeModal)
 	form.SetBorder(true).SetTitle(title)
 	text := tview.NewTextView().SetText(plain(description)).SetWrap(true)
 	layout := tview.NewFlex().SetDirection(tview.FlexRow).AddItem(text, 6, 0, false).AddItem(form, 7, 0, true)
+	layout.Box = tview.NewBox()
 	layout.SetBorder(true)
 	layout.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Key() == tcell.KeyEscape {
@@ -262,32 +281,32 @@ func (u *ui) remove() {
 	}
 	m := u.selected()
 	if m == nil {
-		u.message("Selecciona un modelo.")
+		u.message(u.t("models.select"))
 		return
 	}
 	model := *m
 	done := func(index int) {
 		u.closeModal()
 		if index != 1 {
-			u.message("Eliminación cancelada.")
+			u.message(u.t("delete.cancelled"))
 			return
 		}
 		u.busy = true
-		u.message("Eliminando " + model.Name + "…")
+		u.message(u.t("delete.progress", model.Name))
 		go func() {
 			err := u.client.remove(model.Name, model.Name)
 			u.app.QueueUpdateDraw(func() {
 				u.busy = false
 				if err != nil {
-					u.message(err.Error())
+					u.showError(err)
 					return
 				}
 				u.refresh()
 			})
 		}()
 	}
-	buttons := []*tview.Button{tview.NewButton("No"), tview.NewButton("Sí")}
-	labels := []string{"No", "Sí"}
+	labels := []string{u.t("button.no"), u.t("button.yes")}
+	buttons := []*tview.Button{tview.NewButton(labels[0]), tview.NewButton(labels[1])}
 	for i, button := range buttons {
 		button.SetStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorNavy))
 		button.SetActivatedStyle(tcell.StyleDefault.Foreground(tcell.ColorYellow).Background(tcell.ColorBlack).Bold(true))
@@ -320,7 +339,7 @@ func (u *ui) remove() {
 			return event
 		})
 	}
-	text := tview.NewTextView().SetText(plain(fmt.Sprintf("¿Eliminar %s (%s)?\n\nPuedes volver a descargarlo o recrearlo.\nEl espacio liberado varía si comparte archivos.\n\n←/→ o Tab: elegir · Enter: confirmar · Esc: cancelar", model.Name, size(model.Size))))
+	text := tview.NewTextView().SetText(plain(u.t("delete.body", model.Name, size(model.Size))))
 	text.SetBackgroundColor(tcell.ColorNavy)
 	row := tview.NewFlex().AddItem(nil, 0, 1, false).AddItem(buttons[0], 10, 0, true).AddItem(nil, 2, 0, false).AddItem(buttons[1], 10, 0, false).AddItem(nil, 0, 1, false)
 	// Flex deja transparentes sus huecos por defecto. Sustituir Box hace opacos
@@ -328,7 +347,7 @@ func (u *ui) remove() {
 	row.Box = tview.NewBox().SetBackgroundColor(tcell.ColorNavy)
 	dialog := tview.NewFlex().SetDirection(tview.FlexRow).AddItem(text, 0, 1, false).AddItem(row, 3, 0, true)
 	dialog.Box = tview.NewBox().SetBackgroundColor(tcell.ColorNavy)
-	dialog.SetBorder(true).SetTitle(" Eliminar modelo ").SetBorderPadding(1, 1, 1, 1)
+	dialog.SetBorder(true).SetTitle(" "+u.t("delete.title")+" ").SetBorderPadding(1, 1, 1, 1)
 	u.modal = true
 	u.pages.AddPage("dialog", centered(dialog, 72, 16), true, true)
 	u.app.SetFocus(buttons[0])
@@ -342,29 +361,33 @@ func (u *ui) memory() {
 		return
 	}
 	u.busy = true
-	u.message("Consultando memoria…")
+	u.message(u.t("memory.progress"))
 	go func() {
 		models, err := u.client.models("ps")
 		u.app.QueueUpdateDraw(func() {
 			u.busy = false
 			if err != nil {
-				u.message(err.Error())
+				u.showError(err)
 				return
 			}
-			text := "No hay modelos cargados."
+			text := u.t("memory.empty")
 			if len(models) > 0 {
 				text = ""
 				for _, m := range models {
-					vram := "No disponible"
+					vram := u.t("unavailable")
 					if m.VRAM != nil {
 						vram = size(*m.VRAM)
 					}
-					text += fmt.Sprintf("%s\nMemoria del modelo: %s · GPU: %s\nContexto activo: %d\n\n", m.Name, size(m.Size), vram, m.Context)
+					context := u.t("unavailable")
+					if m.Context > 0 {
+						context = fmt.Sprint(m.Context)
+					}
+					text += u.t("memory.model", m.Name, size(m.Size), vram, context)
 				}
 			}
-			text += "\nValores de Ollama; no representan el consumo total del sistema.\n\nEsc o Enter para cerrar."
+			text += "\n" + u.t("memory.note")
 			view := tview.NewTextView().SetText(plain(text))
-			view.SetBorder(true).SetTitle(" Memoria · ↑↓ desplazar ")
+			view.SetBorder(true).SetTitle(" " + u.t("memory.title") + " ")
 			view.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
 				if e.Key() == tcell.KeyEscape || e.Key() == tcell.KeyEnter {
 					u.closeModal()
@@ -375,7 +398,7 @@ func (u *ui) memory() {
 			u.modal = true
 			u.pages.AddPage("dialog", centered(view, 76, 20), true, true)
 			u.app.SetFocus(view)
-			u.message("Consulta completada.")
+			u.message(u.t("memory.done"))
 		})
 	}()
 }
@@ -385,21 +408,21 @@ func (u *ui) memory() {
 // No inicia el bucle de eventos ni realiza solicitudes, lo que permite probar
 // los widgets con una terminal simulada y un cliente HTTP de prueba.
 func newUI(client *Client) *ui {
-	u := &ui{client: client, app: tview.NewApplication(), bySize: true}
+	u := &ui{client: client, app: tview.NewApplication(), bySize: true, language: "en", current: catalogs["en"]}
 	u.list = tview.NewList().ShowSecondaryText(false)
-	u.list.SetBorder(true).SetTitle(" Modelos ")
+	u.list.SetBorder(true)
 	u.details = tview.NewTextView().SetWrap(true)
-	u.details.SetBorder(true).SetTitle(" Detalles · PgUp/PgDn desplazar ")
+	u.details.SetBorder(true)
 	u.actions = tview.NewList().ShowSecondaryText(false).SetWrapAround(false)
-	u.actions.SetBorder(true).SetTitle(" Operaciones · Enter ")
+	u.actions.SetBorder(true)
 	u.header = tview.NewTextView()
 	u.status = tview.NewTextView().SetTextColor(tcell.ColorYellow)
-	u.actions.AddItem("Ver memoria cargada", "", 0, u.memory).AddItem("Eliminar modelo", "", 0, u.remove).AddItem("Actualizar listado", "", 0, u.refresh).AddItem("Cambiar orden: tamaño / nombre", "", 0, func() { u.bySize = !u.bySize; u.populate() })
 	u.list.SetSelectedFunc(func(int, string, string, rune) { u.setFocus(1) })
-	u.right = tview.NewFlex().SetDirection(tview.FlexRow).AddItem(u.details, 0, 1, false).AddItem(u.actions, 6, 0, false)
+	u.right = tview.NewFlex().SetDirection(tview.FlexRow).AddItem(u.details, 0, 1, false).AddItem(u.actions, 8, 0, false)
 	u.body = tview.NewFlex().AddItem(u.list, 0, 2, true).AddItem(u.right, 0, 3, false)
-	help := tview.NewTextView().SetText(" Flechas/Tab: navegar · PgUp/PgDn: detalles · / Buscar · Supr Borrar · Q Salir").SetBackgroundColor(tcell.ColorBlue)
-	root := tview.NewFlex().SetDirection(tview.FlexRow).AddItem(u.header, 1, 0, false).AddItem(u.body, 0, 1, true).AddItem(u.status, 1, 0, false).AddItem(help, 1, 0, false)
+	u.helps = tview.NewTextView()
+	u.helps.SetBackgroundColor(tcell.ColorBlue)
+	root := tview.NewFlex().SetDirection(tview.FlexRow).AddItem(u.header, 1, 0, false).AddItem(u.body, 0, 1, true).AddItem(u.status, 1, 0, false).AddItem(u.helps, 1, 0, false)
 	u.pages = tview.NewPages().AddPage("main", root, true, true)
 	u.app.SetRoot(u.pages, true).EnableMouse(true).SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
 		if e.Key() == tcell.KeyCtrlC {
@@ -412,6 +435,12 @@ func newUI(client *Client) *ui {
 			return e
 		}
 		switch e.Key() {
+		case tcell.KeyF2:
+			u.chooseLanguage()
+			return nil
+		case tcell.KeyF1:
+			u.about()
+			return nil
 		case tcell.KeyRight:
 			if u.list.HasFocus() {
 				u.setFocus(1)
@@ -461,7 +490,7 @@ func newUI(client *Client) *ui {
 			u.refresh()
 			return nil
 		case '/':
-			u.prompt(" Buscar ", "Escribe parte del nombre. Vacío muestra todos los modelos.", func(v string) { u.filter = strings.TrimSpace(v); u.populate() })
+			u.prompt(" "+u.t("search.title")+" ", u.t("search.body"), func(v string) { u.filter = strings.TrimSpace(v); u.populate() })
 			return nil
 		}
 		return e
@@ -487,6 +516,7 @@ func newUI(client *Client) *ui {
 		}
 		return false
 	})
+	u.applyLanguage("en")
 	u.setFocus(0)
 	return u
 }
@@ -495,12 +525,15 @@ func newUI(client *Client) *ui {
 // main valida la conexión configurada y entrega el control del terminal a tview.
 // La primera consulta se programa después del primer dibujo, con el bucle activo.
 func main() {
+	language := initialLanguage()
 	client, err := newClient(os.Getenv("OLLAMA_HOST"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, localizedError(language, err))
 		os.Exit(1)
 	}
 	u := newUI(client)
+	u.configPath, _ = settingsPath()
+	u.applyLanguage(language)
 	// QueueUpdateDraw necesita que el bucle esté activo para recibir resultados.
 	started := false
 	u.app.SetAfterDrawFunc(func(tcell.Screen) {
@@ -510,7 +543,7 @@ func main() {
 		}
 	})
 	if err := u.app.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "No se pudo abrir la terminal:", err)
+		fmt.Fprintln(os.Stderr, translate(language, "error.terminal", err.Error()))
 		os.Exit(1)
 	}
 }
